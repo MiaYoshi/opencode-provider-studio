@@ -1,6 +1,6 @@
 {
   "name": "opencode-provider-studio",
-  "version": "0.0.1",
+  "version": "0.0.2",
   "license": "MIT",
   "description": "Configure OpenCode V2 model providers from the terminal and a local web app",
   "type": "module",
@@ -9,7 +9,12 @@
     "url": "git+https://github.com/MiaYoshi/opencode-provider-studio.git"
   },
   "homepage": "https://github.com/MiaYoshi/opencode-provider-studio#readme",
-  "keywords": ["opencode", "plugin", "provider", "tui"],
+  "keywords": [
+    "opencode",
+    "plugin",
+    "provider",
+    "tui"
+  ],
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
