@@ -130,11 +130,11 @@ Labs 数据随插件打包，匹配时无需访问外网，新增模型可能晚
 
 ## 自动发布
 
-`.github/workflows/publish.yml` 检查发往 `main` 的 PR 和推送。只有主仓库的 `main` 推送能发布。npm Trusted Publisher 绑定 `MiaYoshi/opencode-provider-studio` 的 `publish.yml`，允许 `npm publish`，不需要 npm Token。
+`.github/workflows/publish.yml` 仅在主仓库收到新的 `vX.Y.Z` 正式版本标签时发布。标签必须指向已合入 `main` 的提交。普通分支推送、PR 和提交信息（包括 `release:`）均不会触发该工作流。npm Trusted Publisher 绑定 `MiaYoshi/opencode-provider-studio` 的 `publish.yml`，允许 `npm publish`，不需要 npm Token。
 
-只有推送到 `main` 的最后一条提交标题以小写 `release:` 开头才发布。`release: 修复保存` 默认升补丁版，`release: minor` 升次版本，`release: major` 升主版本，也可指定更高的正式版本，如 `release: 0.0.2`。其他提交只跑检查，包括 `fix:`、`feat:` 和 `feat!:`。提交正文和本次推送中较早的提交都不会触发发布。
+在当前 `main` 上用 `git tag v0.0.2` 创建标签，再用 `git push origin v0.0.2` 推送（版本号按需替换）。无需手动改版本或创建 GitHub Release。标签应指向包含本工作流的提交，旧提交上的工作流规则可能不同。
 
-无需手动改版本或创建 Release。工作流在构建前设置版本，验证 npm 的 `latest` 与安装包一致后标记源码提交 `vX.Y.Z`，再用 `chore(release)` 同步 `main` 的版本文件。若 npm 已上传但还未生效，先核对线上版本和 Actions 日志，再重跑失败的任务。仓库需要允许 Actions 创建版本标签并推送版本提交。
+工作流从标签读取版本号，在构建前写入版本文件，通过测试后发布到 npm。确认 `latest` 与安装包一致后，Actions 用 `chore(release)` 同步 `main` 的版本文件，需要仓库允许推送版本提交。若 npm 已上传但还未生效，先核对线上版本和 Actions 日志，再重跑失败的任务。
 
 ## 开发文档
 

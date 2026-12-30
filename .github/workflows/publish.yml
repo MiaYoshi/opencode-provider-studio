@@ -2,19 +2,18 @@ name: Check and publish
 
 on:
   push:
-    branches: [main]
-  pull_request:
-    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
 
 permissions:
   contents: read
 
 concurrency:
-  group: provider-studio-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'release:') && '-release' || '' }}
-  cancel-in-progress: ${{ !startsWith(github.event.head_commit.message, 'release:') }}
+  group: provider-studio-npm-release
+  cancel-in-progress: false
 
 jobs:
   check:
+    if: github.repository == 'MiaYoshi/opencode-provider-studio' && github.event.created && !github.event.deleted
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
@@ -29,28 +28,27 @@ jobs:
         with:
           node-version: 26
           cache: npm
-      - id: release
-        if: github.event_name == 'push' && github.repository == 'MiaYoshi/opencode-provider-studio' && startsWith(github.event.head_commit.message, 'release:')
-        run: node scripts/release.mjs
+      - name: Validate release tag and source
+        id: release
+        run: |
+          git merge-base --is-ancestor HEAD origin/main
+          node scripts/release.mjs
       - name: Set version before building the Web UI
-        if: steps.release.outputs.version
         env:
           VERSION: ${{ steps.release.outputs.version }}
-        run: npm version "$VERSION" --no-git-tag-version --ignore-scripts
+        run: npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts
       - run: npm ci
       - run: npm run check
       - run: npm test
       - run: npm run build
       - run: npm run smoke:tui
       - id: pack
-        if: steps.release.outputs.version
         run: |
           npm pack --ignore-scripts --json > "$RUNNER_TEMP/pack.json"
           node -e 'const [pkg] = require(process.env.RUNNER_TEMP + "/pack.json"); console.log("integrity=" + pkg.integrity)' >> "$GITHUB_OUTPUT"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: steps.release.outputs.version
         with:
-          name: npm-${{ github.sha }}
+          name: npm-${{ steps.release.outputs.version }}
           path: packages/opencode-provider-studio-${{ steps.release.outputs.version }}.tgz
           if-no-files-found: error
           overwrite: true
@@ -58,7 +56,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:') && needs.check.outputs.version
+    if: github.ref_type == 'tag' && needs.check.outputs.version && needs.check.outputs.integrity
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -74,19 +72,22 @@ jobs:
           package-manager-cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: npm-${{ github.sha }}
+          name: npm-${{ needs.check.outputs.version }}
       - name: Publish the tested archive with npm trusted publishing
         run: |
           archive="./opencode-provider-studio-$VERSION.tgz"
           test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$INTEGRITY"
           # A rerun after a successful upload may only reuse the identical package.
           state=$(node --input-type=module <<'JS'
-          const res = await fetch(`https://registry.npmjs.org/opencode-provider-studio/${process.env.VERSION}`)
-          if (res.status === 404) console.log('new')
-          else if (res.ok && (await res.json()).dist.integrity === process.env.INTEGRITY) console.log('published')
-          else {
-            throw Error(`Cannot safely reuse npm version ${process.env.VERSION} (HTTP ${res.status})`)
-          }
+          const res = await fetch('https://registry.npmjs.org/opencode-provider-studio', {cache: 'no-store'})
+          if (!res.ok) throw Error(`npm registry returned HTTP ${res.status}`)
+          const pkg = await res.json()
+          const version = process.env.VERSION
+          const latest = pkg['dist-tags'].latest
+          const existing = pkg.versions[version]
+          if (existing && latest === version && existing.dist.integrity === process.env.INTEGRITY) console.log('published')
+          else if (!existing && version.localeCompare(latest, 'en', {numeric: true}) > 0) console.log('new')
+          else throw Error(`Refusing to overwrite or downgrade ${pkg.name}@${latest} with ${version}`)
           JS
           )
           if [ "$state" = new ]; then
@@ -114,21 +115,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
-      - name: Tag the published source and sync the version on main
+      - name: Sync the published version on main
         run: |
-          tag="v$VERSION"
-          if git rev-parse --verify --quiet "refs/tags/$tag"; then
-            test "$(git rev-list -1 "$tag")" = "$GITHUB_SHA"
-          else
-            git tag "$tag" "$GITHUB_SHA"
-            git push origin "refs/tags/$tag"
-          fi
+          source=$(git rev-parse HEAD)
           git fetch origin main
-          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git merge-base --is-ancestor "$source" origin/main
           git switch --detach origin/main
           npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts
           git add package.json package-lock.json
           if ! git diff --cached --quiet; then
-            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(release): $tag"
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(release): v$VERSION"
             git push origin HEAD:main
           fi
