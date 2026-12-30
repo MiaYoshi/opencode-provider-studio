@@ -1,0 +1,134 @@
+name: Check and publish
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: provider-studio-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      version: ${{ steps.release.outputs.version }}
+      integrity: ${{ steps.pack.outputs.integrity }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          cache: npm
+      - id: release
+        if: github.event_name == 'push' && github.repository == 'MiaYoshi/opencode-provider-studio'
+        run: node scripts/release.mjs
+      - name: Set version before building the Web UI
+        if: steps.release.outputs.version
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: npm version "$VERSION" --no-git-tag-version --ignore-scripts
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run build
+      - run: npm run smoke:tui
+      - id: pack
+        if: steps.release.outputs.version
+        run: |
+          npm pack --ignore-scripts --json > "$RUNNER_TEMP/pack.json"
+          node -e 'const [pkg] = require(process.env.RUNNER_TEMP + "/pack.json"); console.log("integrity=" + pkg.integrity)' >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.release.outputs.version
+        with:
+          name: npm-${{ github.sha }}
+          path: packages/opencode-provider-studio-${{ steps.release.outputs.version }}.tgz
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: check
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.version
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+      INTEGRITY: ${{ needs.check.outputs.integrity }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-${{ github.sha }}
+      - name: Publish the tested archive with npm trusted publishing
+        run: |
+          archive="./opencode-provider-studio-$VERSION.tgz"
+          test "sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)" = "$INTEGRITY"
+          # A rerun after a successful upload may only reuse the identical package.
+          state=$(node --input-type=module <<'JS'
+          const res = await fetch(`https://registry.npmjs.org/opencode-provider-studio/${process.env.VERSION}`)
+          if (res.status === 404) console.log('new')
+          else if (res.ok && (await res.json()).dist.integrity === process.env.INTEGRITY) console.log('published')
+          else {
+            throw Error(`Cannot safely reuse npm version ${process.env.VERSION} (HTTP ${res.status})`)
+          }
+          JS
+          )
+          if [ "$state" = new ]; then
+            npm publish "$archive" --registry=https://registry.npmjs.org/ --access public --tag latest --ignore-scripts
+          fi
+          for attempt in {1..28}; do
+            echo "Verifying npm latest (attempt $attempt)"
+            if npm view opencode-provider-studio@latest dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=5000 | grep -Fxq "$INTEGRITY"; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo '::error::npm has not confirmed this archive as latest. Check the registry before retrying.'
+          exit 1
+
+  record:
+    needs: [check, publish]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Tag the published source and sync the version on main
+        run: |
+          tag="v$VERSION"
+          if git rev-parse --verify --quiet "refs/tags/$tag"; then
+            test "$(git rev-list -1 "$tag")" = "$GITHUB_SHA"
+          else
+            git tag "$tag" "$GITHUB_SHA"
+            git push origin "refs/tags/$tag"
+          fi
+          git fetch origin main
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main
+          git switch --detach origin/main
+          npm version "$VERSION" --no-git-tag-version --allow-same-version --ignore-scripts
+          git add package.json package-lock.json
+          if ! git diff --cached --quiet; then
+            git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m "chore(release): $tag"
+            git push origin HEAD:main
+          fi

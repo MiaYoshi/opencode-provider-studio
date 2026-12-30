@@ -2,7 +2,7 @@
 
 为 OpenCode V2 用户提供终端和本地 Web 两种接入第三方中转站的方式。填写服务地址、选择认证方式并添加模型后，即可回到 `/models` 使用。已有手写配置可以继续维护。
 
-**当前状态：Phase 3 本地开发版 `0.3.0-dev.57`，尚未发布到 npm。** 在 Windows、OpenCode 2.7.0、Node.js 26.15.1 和项目内 Bun 1.5.0 上验证。以下命令从插件目录运行。
+当前版本见 `package.json`。在 Windows、OpenCode 2.7.0、Node.js 26.15.1 和项目内 Bun 1.5.0 上验证。以下命令从插件目录运行。
 
 Web 界面内置 [Geist 和 Geist Mono](https://github.com/vercel/geist-font)（`geist@1.10.0`，SIL OFL 1.1），中文使用系统字体。字体与许可证位于 `src/web/fonts/`，构建时一并打包，使用时无需联网下载。TUI 字体由终端控制。
 
@@ -127,6 +127,14 @@ Labs 数据随插件打包，匹配时无需访问外网，新增模型可能晚
 - Web 与 TUI 支持双语，CLI 诊断用中文，部分底层校验文本保留原文。导入文件上限 1,500,000 字节，Web 请求上限 2 MiB。
 - `npm run check` 检查类型，`npm test` 运行 Bun 测试。构建后用 `npm run smoke:tui` 检查键盘操作，`npm run smoke` 用临时目录启动独立宿主和模拟网关。
 - 在项目根目录执行 `npm pack`，安装包会保存到 `packages/opencode-provider-studio-<版本号>.tgz`。执行 `npm run smoke -- --packed` 会从该目录读取当前版本，验证干净安装、诊断、模型调用与卸载。验证范围见[验收清单](docs/acceptance.md)。
+
+## 自动发布
+
+`.github/workflows/publish.yml` 检查发往 `main` 的 PR 和推送。只有主仓库的 `main` 推送能发布。npm Trusted Publisher 绑定 `MiaYoshi/opencode-provider-studio` 的 `publish.yml`，允许 `npm publish`，不需要 npm Token。
+
+从上个正式版本标签到本次提交，按 Conventional Commits 取最高级别，只发一次：`fix:`、`perf:` 升补丁版，`feat:` 升次版本，`feat!:` 或正文中的 `BREAKING CHANGE:` 升主版本。可加范围，例如 `fix(web): 修复模型搜索`。普通 `docs:`、`test:`、`chore:` 和 `ci:` 不触发发布。Squash 合并时注意最终提交标题。
+
+无需手动改版本或创建 Release。工作流在构建前设置版本，验证 npm 的 `latest` 与安装包一致后标记源码提交 `vX.Y.Z`，再用 `chore(release)` 同步 `main` 的版本文件。若 npm 已上传但还未生效，先核对线上版本和 Actions 日志，再重跑失败的任务。仓库需要允许 Actions 创建版本标签并推送版本提交。
 
 ## 开发文档
 
