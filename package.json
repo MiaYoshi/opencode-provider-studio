@@ -1,0 +1,73 @@
+{
+  "name": "opencode-provider-studio",
+  "version": "0.3.0-dev.57",
+  "description": "Configure OpenCode V2 model providers from the terminal and a local web app",
+  "type": "module",
+  "private": true,
+  "engines": {
+    "node": ">=22.13"
+  },
+  "exports": {
+    ".": "./dist/server.js",
+    "./tui": "./dist/tui.js",
+    "./rpc": "./dist/rpc.js"
+  },
+  "bin": {
+    "opencode-provider-studio": "./dist/cli.js"
+  },
+  "files": [
+    "dist",
+    "docs/**/*.md",
+    "GLOSSARY.md",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "update:labs": "node --experimental-strip-types scripts/update-labs.mjs",
+    "check": "tsc --noEmit",
+    "test": "bun test tests",
+    "dev": "node --experimental-strip-types scripts/dev.ts",
+    "smoke": "node --experimental-strip-types scripts/smoke.mjs",
+    "smoke:tui": "node scripts/tui-smoke.mjs"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "^6.3.1",
+    "@dnd-kit/sortable": "^10.0.0",
+    "@dnd-kit/utilities": "^3.2.2",
+    "@hono/node-server": "^1.19.0",
+    "@opencode/client": "2.7.0",
+    "@opencode/plugin": "2.7.0",
+    "@opentui/core": "0.9.18",
+    "@opentui/solid": "0.9.18",
+    "hono": "^4.9.0",
+    "jsonc-parser": "^3.3.1",
+    "open": "^10.2.0",
+    "solid-js": "1.9.17",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@opentui/keymap": "0.9.18",
+    "@radix-ui/react-select": "^2.5.3",
+    "@radix-ui/react-slot": "^1.2.0",
+    "@radix-ui/react-tooltip": "^1.5.3",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/bun": "latest",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "bun": "1.5.0",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "esbuild": "^0.27.0",
+    "lucide-react": "^0.562.0",
+    "prettier": "^3.6.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "tailwind-merge": "^3.4.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "^5.9.3",
+    "vite": "^7.2.0"
+  }
+}

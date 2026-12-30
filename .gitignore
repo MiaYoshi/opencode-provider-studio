@@ -1,0 +1,45 @@
+# Local OpenCode checkout and configuration
+/opencode/
+/.opencode/
+/opencode.json
+/opencode.jsonc
+/auth.json
+/credentials.json
+
+# Dependencies, builds and packages
+node_modules/
+dist/
+*.tsbuildinfo
+*.tgz
+/packages/*
+!/packages/.gitkeep
+
+# Local tools, previews and tests
+.playwright-cli/
+.taste-skill/
+.local/
+.local-*.url
+coverage/
+playwright-report/
+test-results/
+.cache/
+.vite/
+*.log
+
+# Environment and private keys
+.env
+.env.*
+!.env.example
+!.env.*.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# Editors and OS metadata
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
+Desktop.ini
