@@ -10,8 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: provider-studio-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: provider-studio-${{ github.ref }}${{ startsWith(github.event.head_commit.message, 'release:') && '-release' || '' }}
+  cancel-in-progress: ${{ !startsWith(github.event.head_commit.message, 'release:') }}
 
 jobs:
   check:
@@ -30,7 +30,7 @@ jobs:
           node-version: 26
           cache: npm
       - id: release
-        if: github.event_name == 'push' && github.repository == 'MiaYoshi/opencode-provider-studio'
+        if: github.event_name == 'push' && github.repository == 'MiaYoshi/opencode-provider-studio' && startsWith(github.event.head_commit.message, 'release:')
         run: node scripts/release.mjs
       - name: Set version before building the Web UI
         if: steps.release.outputs.version
@@ -58,7 +58,7 @@ jobs:
 
   publish:
     needs: check
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.check.outputs.version
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && startsWith(github.event.head_commit.message, 'release:') && needs.check.outputs.version
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:

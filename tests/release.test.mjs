@@ -1,16 +1,32 @@
 import { expect, test } from "bun:test"
 import { nextVersion } from "../scripts/release.mjs"
 
-test("release only for conventional changes and choose the largest bump across a push", () => {
-  const bump = (...messages) => nextVersion("1.2.3", messages)
-  expect(bump()).toBeUndefined()
-  expect(
-    bump("docs: new guide", "ci: check", "chore(release): v1.2.3", "Merge pull request #12\n\nfeat: ignored"),
-  ).toBeUndefined()
-  expect(bump("fix: 修复保存", "perf(web): faster", "test: coverage")).toBe("1.2.4")
-  expect(bump("feat(tui): 新增快捷键", "fix: one more")).toBe("1.3.0")
-  expect(bump("refactor(core)!: drop old schema", "feat: templates")).toBe("2.0.0")
-  expect(bump("fix: change API\n\nBREAKING CHANGE: removed v1")).toBe("2.0.0")
-  expect(bump("feat: change API\n\nBREAKING-CHANGE: removed v1")).toBe("2.0.0")
-  expect(nextVersion("0.0.1", ["fix(package): include MIT license"])).toBe("0.0.2")
+test("only a literal release: prefix on the head commit title can publish", () => {
+  for (const message of [
+    "",
+    "fix: bug",
+    "perf(web): fast",
+    "feat!: new API",
+    "docs: release: 1.2.4",
+    "ci: test\n\nrelease: major",
+    "chore(release): v1.2.3",
+    "Release: patch",
+    " release: minor",
+    "release(web): test",
+  ]) {
+    expect(nextVersion("1.2.3", message)).toBeUndefined()
+  }
+})
+
+test("release: defaults to a patch or accepts a version or explicit bump", () => {
+  const bump = (title) => nextVersion("1.2.3", title)
+  expect(bump("release:")).toBe("1.2.4")
+  expect(bump("release: 修复保存")).toBe("1.2.4")
+  expect(bump("release: minor")).toBe("1.3.0")
+  expect(bump("release: major")).toBe("2.0.0")
+  expect(bump("release: v1.5.0")).toBe("1.5.0")
+  expect(nextVersion("0.0.1", "release: 0.0.2")).toBe("0.0.2")
+  for (const version of ["1.2.3", "1.2.1", "v1.02.4", "1.3", "1.2.4-beta"]) {
+    expect(() => bump(`release: ${version}`)).toThrow()
+  }
 })
