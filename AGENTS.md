@@ -132,9 +132,9 @@ Labs 数据随插件打包，匹配时无需访问外网，新增模型可能晚
 
 `.github/workflows/publish.yml` 仅在主仓库收到新的 `vX.Y.Z` 正式版本标签时发布。标签必须指向已合入 `main` 的提交。普通分支推送、PR 和提交信息（包括 `release:`）均不会触发该工作流。npm Trusted Publisher 绑定 `MiaYoshi/opencode-provider-studio` 的 `publish.yml`，允许 `npm publish`，不需要 npm Token。
 
-在当前 `main` 上用 `git tag v0.0.2` 创建标签，再用 `git push origin v0.0.2` 推送（版本号按需替换）。无需手动改版本或创建 GitHub Release。标签应指向包含本工作流的提交，旧提交上的工作流规则可能不同。
+发布前用 `npm version 1.2.3 --no-git-tag-version` 更新 `package.json` 和 `package-lock.json`（版本号按需替换）。提交并推送到 `main` 后，在该提交上执行 `git tag v1.2.3` 和 `git push origin v1.2.3`。无需创建 GitHub Release。
 
-工作流从标签读取版本号，在构建前写入版本文件，通过测试后发布到 npm。确认 `latest` 与安装包一致后，Actions 用 `chore(release)` 同步 `main` 的版本文件，需要仓库允许推送版本提交。若 npm 已上传但还未生效，先核对线上版本和 Actions 日志，再重跑失败的任务。
+工作流依次执行类型检查、单元测试、构建和 TUI 测试。全部通过后，校验标签去掉 `v` 后与 `package.json` 的 `version` 完全一致。校验失败时停止，不打包、不发布。校验通过后打包并发布到 npm，核对 `latest` 的完整性。工作流不会修改版本文件或向仓库推送提交。
 
 ## 开发文档
 
