@@ -4,13 +4,21 @@
 
 ## 安装
 
-安装 OpenCode V2 和 Node.js 22.13+ 后，在终端运行：
+在终端任选一种方式全局安装。
+
+**使用 OpenCode V2：**
+
+```sh
+opencode plugin add opencode-provider-studio
+```
+
+**使用 npx（需 Node.js 22.13+）：**
 
 ```sh
 npx opencode-provider-studio@latest install
 ```
 
-按提示确认安装。如果 OpenCode 已打开，输入 `/reload` 重新加载。
+安装后，如果 OpenCode 已打开，输入 `/reload` 重新加载。
 
 ## 添加第一个模型
 
